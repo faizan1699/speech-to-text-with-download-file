@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speech-to-Text Transcription</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23667eea'%3E%3Cpath d='M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z'/%3E%3C/svg%3E">
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .container {
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    max-width: 900px;
+    width: 100%;
+    padding: 40px;
+    animation: fadeIn 0.5s ease-in;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  h1 {
+    color: #333;
+    margin-bottom: 10px;
+    font-size: 2.5em;
+    text-align: center;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #666;
+    margin-bottom: 30px;
+    font-size: 1.1em;
+  }
+
+  .controls {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 15px 30px;
+    border: none;
+    border-radius: 50px;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  }
+
+  button:active {
+    transform: translateY(0);
+  }
+
+  #start {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    color: white;
+  }
+
+  #start:hover {
+    background: linear-gradient(135deg, #0d7a70 0%, #2dd465 100%);
+  }
+
+  #stop {
+    background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+    color: white;
+  }
+
+  #stop:hover {
+    background: linear-gradient(135deg, #c92a3d 0%, #d14e38 100%);
+  }
+
+  #stop:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  #download {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+  }
+
+  #download:hover {
+    background: linear-gradient(135deg, #5568d3 0%, #653d8f 100%);
+  }
+
+  #download:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  #clear {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+  }
+
+  #clear:hover {
+    background: linear-gradient(135deg, #d17ee0 0%, #d44a5c 100%);
+  }
+
+  #clear:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .status {
+    text-align: center;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+  }
+
+  .status.idle {
+    background: #f0f0f0;
+    color: #666;
+  }
+
+  .status.recording {
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+    color: white;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.8;
+    }
+  }
+
+  .transcript-container {
+    background: #f8f9fa;
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.1);
+    max-height: 500px;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  .transcript-container::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .transcript-container::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+  }
+
+  .transcript-container::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 10px;
+  }
+
+  .transcript-container::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, #5568d3 0%, #653d8f 100%);
+  }
+
+  #transcript {
+    font-family: 'Courier New', monospace;
+    font-size: 1em;
+    line-height: 1.8;
+    color: #333;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin: 0;
+  }
+
+  .segment {
+    margin-bottom: 15px;
+    padding: 12px;
+    background: white;
+    border-radius: 8px;
+    border-left: 4px solid #667eea;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    animation: slideIn 0.3s ease;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .segment-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .segment-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  .action-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    opacity: 0.7;
+  }
+
+  .action-btn:hover {
+    opacity: 1;
+    background: rgba(102, 126, 234, 0.1);
+    transform: scale(1.1);
+  }
+
+  .action-btn:active {
+    transform: scale(0.95);
+  }
+
+  .action-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: #667eea;
+  }
+
+  .action-btn.edit-btn svg {
+    fill: #28a745;
+  }
+
+  .action-btn.speaking svg {
+    fill: #ff6b6b;
+    animation: pulse-speak 1s infinite;
+  }
+
+  @keyframes pulse-speak {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.7;
+      transform: scale(1.1);
+    }
+  }
+
+  .segment-text {
+    word-wrap: break-word;
+    line-height: 1.6;
+  }
+
+  .segment-text.editing {
+    display: none;
+  }
+
+  .segment-edit-input {
+    width: 100%;
+    padding: 8px;
+    border: 2px solid #667eea;
+    border-radius: 6px;
+    font-family: 'Courier New', monospace;
+    font-size: 1em;
+    resize: vertical;
+    min-height: 40px;
+    outline: none;
+  }
+
+  .segment-edit-input:focus {
+    border-color: #764ba2;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .segment.interim {
+    border-left-color: #ffc107;
+    background: #fffbf0;
+  }
+
+  .segment.final {
+    border-left-color: #28a745;
+  }
+
+  .timestamp {
+    color: #667eea;
+    font-weight: 600;
+    font-size: 0.9em;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: #999;
+    padding: 40px;
+    font-style: italic;
+  }
+
+  .tab-lock-warning {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-weight: 600;
+    z-index: 1000;
+    display: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  }
+
+  .tab-lock-warning.active {
+    display: block;
+    animation: slideDown 0.3s ease;
+  }
+
+  @keyframes slideDown {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .container {
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1.8em;
+    }
+
+    button {
+      padding: 12px 20px;
+      font-size: 0.9em;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="tab-lock-warning" id="tabLockWarning">
+    ⚠️ Recording in progress! Please stay on this tab to continue transcription.
+  </div>
+
+  <div class="container">
+    <h1>🎤 Speech-to-Text Transcription</h1>
+    <p class="subtitle">Real-time transcription with timestamps</p>
+
+    <div class="status idle" id="status">Ready to record</div>
+
+    <div class="controls">
+      <button id="start">▶️ Start Recording</button>
+      <button id="stop" disabled>⏹️ Stop Recording</button>
+      <button id="download" disabled>💾 Download Transcript</button>
+      <button id="clear" disabled>🗑️ Clear Transcript</button>
+    </div>
+
+    <div class="transcript-container">
+      <div id="transcript" class="empty-state">Transcript will appear here...</div>
+    </div>
+  </div>
+
+  <script>
+    const transcriptEl = document.getElementById('transcript');
+    const statusEl = document.getElementById('status');
+    const startBtn = document.getElementById('start');
+    const stopBtn = document.getElementById('stop');
+    const downloadBtn = document.getElementById('download');
+    const clearBtn = document.getElementById('clear');
+    const tabLockWarning = document.getElementById('tabLockWarning');
+
+    let recognition;
+    let transcriptData = [];
+    let isRecording = false;
+    let segmentIndex = 1;
+
+    // Tab lock functionality
+    let tabLockEnabled = false;
+
+    function enableTabLock() {
+      tabLockEnabled = true;
+      tabLockWarning.classList.add('active');
+      
+      // Prevent tab switching during recording
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('beforeunload', handleBeforeUnload);
+    }
+
+    function disableTabLock() {
+      tabLockEnabled = false;
+      tabLockWarning.classList.remove('active');
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    }
+
+    function handleVisibilityChange() {
+      if (document.hidden && isRecording) {
+        // User switched tabs - stop recording
+        if (recognition) {
+          recognition.stop();
+          statusEl.textContent = '⚠️ Recording stopped - tab was switched';
+          statusEl.className = 'status idle';
+          isRecording = false;
+          updateButtons();
+          disableTabLock();
+        }
+      }
+    }
+
+    function handleBeforeUnload(e) {
+      if (isRecording) {
+        e.preventDefault();
+        e.returnValue = 'Recording is in progress. Are you sure you want to leave?';
+        return e.returnValue;
+      }
+    }
+
+    function updateButtons() {
+      if (isRecording) {
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        downloadBtn.disabled = true;
+        clearBtn.disabled = true;
+      } else {
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        downloadBtn.disabled = transcriptData.length === 0;
+        clearBtn.disabled = transcriptData.length === 0;
+      }
+    }
+
+    // Save transcript to localStorage to persist across refreshes
+    function saveTranscript() {
+      try {
+        localStorage.setItem('transcriptData', JSON.stringify(transcriptData));
+        localStorage.setItem('transcriptSegmentIndex', segmentIndex.toString());
+      } catch (e) {
+        console.error('Failed to save transcript:', e);
+      }
+    }
+
+    // Load transcript from localStorage
+    function loadTranscript() {
+      try {
+        const saved = localStorage.getItem('transcriptData');
+        const savedIndex = localStorage.getItem('transcriptSegmentIndex');
+        if (saved) {
+          transcriptData = JSON.parse(saved);
+          segmentIndex = savedIndex ? parseInt(savedIndex) : 1;
+          
+          // Display saved transcript
+          if (transcriptData.length > 0) {
+            const finalSegments = transcriptData.map((item, idx) => ({
+              timestamp: item.timestamp,
+              text: item.text,
+              isFinal: true,
+              dataIndex: idx // Use the index from transcriptData array
+            }));
+            transcriptEl.innerHTML = formatTranscript(finalSegments);
+            attachSegmentListeners();
+            updateButtons();
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load transcript:', e);
+      }
+    }
+
+    // Clear saved transcript
+    function clearSavedTranscript() {
+      try {
+        localStorage.removeItem('transcriptData');
+        localStorage.removeItem('transcriptSegmentIndex');
+      } catch (e) {
+        console.error('Failed to clear transcript:', e);
+      }
+    }
+
+    // Text-to-speech functionality
+    let currentSpeech = null;
+    let currentSpeakingBtn = null;
+
+    function speakText(text, button) {
+      // Stop any current speech
+      if (currentSpeech) {
+        window.speechSynthesis.cancel();
+        if (currentSpeakingBtn) {
+          currentSpeakingBtn.classList.remove('speaking');
+        }
+      }
+
+      // Create new speech
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+
+      utterance.onstart = () => {
+        if (button) {
+          button.classList.add('speaking');
+          currentSpeakingBtn = button;
+        }
+      };
+
+      utterance.onend = () => {
+        if (button) {
+          button.classList.remove('speaking');
+        }
+        currentSpeech = null;
+        currentSpeakingBtn = null;
+      };
+
+      utterance.onerror = () => {
+        if (button) {
+          button.classList.remove('speaking');
+        }
+        currentSpeech = null;
+        currentSpeakingBtn = null;
+      };
+
+      currentSpeech = utterance;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // Edit functionality
+    function enableEdit(segmentId) {
+      const textEl = document.getElementById(`text-${segmentId}`);
+      const editEl = document.getElementById(`edit-${segmentId}`);
+      
+      if (!textEl || !editEl) return;
+
+      textEl.style.display = 'none';
+      editEl.style.display = 'block';
+      editEl.focus();
+      editEl.select();
+
+      // Save on Enter (Ctrl/Cmd + Enter) or blur
+      const saveEdit = () => {
+        const newText = editEl.value.trim();
+        const originalText = editEl.getAttribute('data-original') || '';
+        if (newText && newText !== originalText) {
+          // Update the displayed text
+          const textContent = textEl.querySelector('.text-content');
+          if (textContent) {
+            textContent.textContent = newText;
+          }
+
+          // Update transcriptData
+          const segment = document.querySelector(`[data-segment-id="${segmentId}"]`);
+          if (segment) {
+            const index = parseInt(segment.dataset.index);
+            if (transcriptData[index]) {
+              transcriptData[index].text = newText;
+              saveTranscript();
+            }
+          }
+
+          // Update speak button data attribute
+          const speakBtn = segment?.querySelector('.speak-btn');
+          if (speakBtn) {
+            speakBtn.setAttribute('data-text', newText.replace(/"/g, '&quot;'));
+          }
+        }
+
+        textEl.style.display = 'block';
+        editEl.style.display = 'none';
+      };
+
+      editEl.addEventListener('blur', saveEdit, { once: true });
+      editEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          saveEdit();
+        } else if (e.key === 'Escape') {
+          const originalText = editEl.getAttribute('data-original') || '';
+          editEl.value = originalText;
+          textEl.style.display = 'block';
+          editEl.style.display = 'none';
+        }
+      });
+    }
+
+    // Attach event listeners to segments
+    function attachSegmentListeners() {
+      // Use event delegation for dynamic content
+      transcriptEl.addEventListener('click', (e) => {
+        // Handle speak button
+        if (e.target.closest('.speak-btn')) {
+          const btn = e.target.closest('.speak-btn');
+          const text = btn.getAttribute('data-text');
+          if (text) {
+            speakText(text, btn);
+          }
+        }
+
+        // Handle edit button
+        if (e.target.closest('.edit-btn')) {
+          const btn = e.target.closest('.edit-btn');
+          const segmentId = btn.getAttribute('data-segment-id');
+          if (segmentId) {
+            enableEdit(segmentId);
+          }
+        }
+      });
+    }
+
+    // Speaker SVG icon
+    const speakerSVG = `
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+      </svg>
+    `;
+
+    // Edit SVG icon
+    const editSVG = `
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+      </svg>
+    `;
+
+    function formatTranscript(segments) {
+      if (segments.length === 0) {
+        return '<div class="empty-state">Transcript will appear here...</div>';
+      }
+
+      return segments.map((segment, index) => {
+        const className = segment.isFinal ? 'final' : 'interim';
+        const icon = segment.isFinal ? '✅' : '⌛';
+        // Use segment index from transcriptData if available, otherwise use array index
+        const dataIndex = segment.dataIndex !== undefined ? segment.dataIndex : index;
+        const segmentId = `segment-${segment.timestamp}-${dataIndex}`;
+        return `
+          <div class="segment ${className}" data-segment-id="${segmentId}" data-index="${dataIndex}">
+            <div class="segment-content">
+              <div class="segment-text" id="text-${segmentId}">
+                <span class="timestamp">[${segment.timestamp}]</span> ${icon} <span class="text-content">${segment.text}</span>
+              </div>
+              <textarea class="segment-edit-input" id="edit-${segmentId}" style="display: none;" data-original="${segment.text.replace(/"/g, '&quot;')}">${segment.text}</textarea>
+            </div>
+            <div class="segment-actions">
+              <button class="action-btn speak-btn" data-text="${segment.text.replace(/"/g, '&quot;')}" title="Speak this text">
+                ${speakerSVG}
+              </button>
+              ${segment.isFinal ? `<button class="action-btn edit-btn" data-segment-id="${segmentId}" title="Edit this text">
+                ${editSVG}
+              </button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      statusEl.textContent = '❌ Your browser does not support the Web Speech API.';
+      statusEl.className = 'status idle';
+      startBtn.disabled = true;
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      let displaySegments = [];
+
+      recognition.onresult = (event) => {
+        displaySegments = [];
+        
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          const isFinal = result.isFinal;
+          const timestamp = new Date().toLocaleTimeString();
+          const text = result[0].transcript.trim();
+
+          if (text) {
+            let dataIndex = -1;
+            
+            // Save final segments to transcriptData
+            if (isFinal) {
+              transcriptData.push({ timestamp, segment: segmentIndex, text });
+              dataIndex = transcriptData.length - 1; // Index in transcriptData array
+              segmentIndex++;
+              saveTranscript(); // Persist to localStorage
+            } else {
+              // For interim results, find matching segment or use displaySegments length
+              dataIndex = displaySegments.length;
+            }
+
+            displaySegments.push({
+              timestamp,
+              text,
+              isFinal,
+              dataIndex
+            });
+          }
+        }
+
+        transcriptEl.innerHTML = formatTranscript(displaySegments);
+        
+        // Attach event listeners to new segments
+        attachSegmentListeners();
+        
+        // Auto-scroll to bottom
+        transcriptEl.parentElement.scrollTop = transcriptEl.parentElement.scrollHeight;
+      };
+
+      recognition.onerror = (event) => {
+        console.error('Error:', event.error);
+        statusEl.textContent = `❌ Error: ${event.error}`;
+        statusEl.className = 'status idle';
+        isRecording = false;
+        updateButtons();
+        disableTabLock();
+      };
+
+      recognition.onend = () => {
+        if (isRecording) {
+          // Auto-restart if still recording
+          try {
+            recognition.start();
+          } catch (e) {
+            console.error('Could not restart recognition:', e);
+            isRecording = false;
+            statusEl.textContent = 'Recording stopped';
+            statusEl.className = 'status idle';
+            updateButtons();
+            disableTabLock();
+          }
+        }
+      };
+    }
+
+    startBtn.onclick = () => {
+      if (recognition && !isRecording) {
+        // Ask user if they want to start fresh or continue
+        if (transcriptData.length > 0) {
+          if (!confirm('Start new recording? Previous transcript will be cleared.')) {
+            return;
+          }
+        }
+        recognition.start();
+        isRecording = true;
+        statusEl.textContent = '🔴 Recording...';
+        statusEl.className = 'status recording';
+        updateButtons();
+        enableTabLock();
+        segmentIndex = 1;
+        transcriptData = [];
+        clearSavedTranscript();
+        transcriptEl.innerHTML = '<div class="empty-state">Transcript will appear here...</div>';
+      }
+    };
+
+    stopBtn.onclick = () => {
+      if (recognition && isRecording) {
+        recognition.stop();
+        isRecording = false;
+        statusEl.textContent = '⏹️ Recording stopped';
+        statusEl.className = 'status idle';
+        updateButtons();
+        disableTabLock();
+      }
+    };
+
+    downloadBtn.onclick = () => {
+      if (transcriptData.length === 0) {
+        alert('No transcript to download.');
+        return;
+      }
+
+      let content = transcriptData.map(item => 
+        `[${item.timestamp}] Segment ${item.segment}: ${item.text}`
+      ).join('\n\n');
+
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `transcript-${new Date().toISOString().split('T')[0]}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    };
+
+    clearBtn.onclick = () => {
+      if (transcriptData.length === 0) {
+        return;
+      }
+      
+      if (confirm('Are you sure you want to clear the transcript? This cannot be undone.')) {
+        transcriptData = [];
+        segmentIndex = 1;
+        clearSavedTranscript();
+        transcriptEl.innerHTML = '<div class="empty-state">Transcript will appear here...</div>';
+        updateButtons();
+      }
+    };
+
+    // Initialize button states
+    updateButtons();
+    
+    // Load saved transcript on page load
+    loadTranscript();
+    
+    // Save transcript before page unload
+    window.addEventListener('beforeunload', () => {
+      if (transcriptData.length > 0) {
+        saveTranscript();
+      }
+    });
+  </script>
+</body>
+</html>
